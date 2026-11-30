@@ -28,11 +28,16 @@ import (
 	. "github.com/onsi/gomega"
 
 	corev1 "k8s.io/api/core/v1"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/rest"
+	"k8s.io/utils/ptr"
+	snapshotv1beta1 "kubevirt.io/api/snapshot/v1beta1"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/config"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 
 	"kubevirt.io/virt-template-api/core/v1beta1"
@@ -77,6 +82,34 @@ var _ = Describe("VMTRAvailabilityController", func() {
 		})
 		Expect(err).ToNot(HaveOccurred())
 
+		Eventually(done, 60*time.Second).Should(Receive(BeNil()))
+
+		// The cache would fail this read, since no informer is registered for the type.
+		err = ac.Manager.GetClient().Get(
+			ctx,
+			client.ObjectKey{Namespace: metav1.NamespaceDefault, Name: "missing"},
+			&snapshotv1beta1.VirtualMachineSnapshotContent{},
+		)
+		Expect(err).To(MatchError(k8serrors.IsNotFound, "IsNotFound"))
+	})
+
+	It("should keep waiting while a required CRD of a served group is missing", func() {
+		installTestingCRD := func(file string) {
+			_, err := envtest.InstallCRDs(env.Config, envtest.CRDInstallOptions{
+				Paths:  []string{filepath.Join("..", "..", "config", "crd", "testing", file)},
+				Scheme: testScheme,
+			})
+			Expect(err).ToNot(HaveOccurred())
+		}
+
+		done, ctrlCancel := startController()
+		DeferCleanup(ctrlCancel)
+
+		installTestingCRD("cdi.kubevirt.io_datavolumes.yaml")
+		installTestingCRD("snapshot.kubevirt.io_virtualmachinesnapshots.yaml")
+		Consistently(done, 3*time.Second).ShouldNot(Receive())
+
+		installTestingCRD("snapshot.kubevirt.io_virtualmachinesnapshotcontents.yaml")
 		Eventually(done, 60*time.Second).Should(Receive(BeNil()))
 	})
 
@@ -137,8 +170,14 @@ func startNoCRDEnv() *envtest.Environment {
 }
 
 func startManager(cfg *rest.Config) ctrl.Manager {
+	// Like cmd/main.go, configured before the external CRDs exist.
+	_, disableFor := controller.ExternalCRDCacheConfig(discovery.NewDiscoveryClientForConfigOrDie(cfg))
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 		Scheme: testScheme,
+		Cache:  cache.Options{ReaderFailOnMissingInformer: true},
+		Client: client.Options{Cache: &client.CacheOptions{DisableFor: disableFor}},
+		// Several specs start the VMTR controller, whose name must otherwise be unique per process.
+		Controller: config.Controller{SkipNameValidation: ptr.To(true)},
 	})
 	Expect(err).NotTo(HaveOccurred())
 
