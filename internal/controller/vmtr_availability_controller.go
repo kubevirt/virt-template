@@ -177,16 +177,14 @@ func ExternalCRDCacheConfig(dc discovery.DiscoveryInterface) (map[client.Object]
 	uidSelector := labels.NewSelector().Add(*uidReq)
 
 	cacheByObject := map[client.Object]cache.ByObject{}
-	var clientDisableFor []client.Object
+	// Never cached. Unlike cache.ByObject, this works without the CRD, which may appear later.
+	clientDisableFor := []client.Object{&snapshotv1beta1.VirtualMachineSnapshotContent{}}
 
 	if isResourceServed(dc, dataVolumesResource) {
 		cacheByObject[&cdiv1beta1.DataVolume{}] = cache.ByObject{Label: uidSelector}
 	}
 	if isResourceServed(dc, snapshotsResource) {
 		cacheByObject[&snapshotv1beta1.VirtualMachineSnapshot{}] = cache.ByObject{Label: uidSelector}
-	}
-	if isResourceServed(dc, snapshotContentsResource) {
-		clientDisableFor = append(clientDisableFor, &snapshotv1beta1.VirtualMachineSnapshotContent{})
 	}
 
 	return cacheByObject, clientDisableFor
