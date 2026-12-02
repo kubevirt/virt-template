@@ -289,13 +289,13 @@ func patchDeploymentArgsAndWait(deployment *appsv1.Deployment, args []string) {
 		g.Expect(current.Status.UpdatedReplicas).To(Equal(replicas))
 		g.Expect(current.Status.Replicas).To(Equal(replicas))
 		g.Expect(current.Status.AvailableReplicas).To(Equal(replicas))
-		// The new pod needs to pass its startup and readiness probes, and the
-		// old pod needs to terminate, before the rollout is considered done.
+		// The new pod needs to pass its startup and readiness probes. The old pod
+		// may still be terminating, forwardPodPort skips it.
 	}, 90*time.Second, 2*time.Second).Should(Succeed())
 
 	// The aggregated APIService and the webhook endpoints lag behind the rollout.
 	probe := &v1beta1.VirtualMachineTemplate{
-		ObjectMeta: metav1.ObjectMeta{GenerateName: "serving-probe-", Namespace: NamespaceTest},
+		ObjectMeta: metav1.ObjectMeta{GenerateName: "serving-probe-", Namespace: testNamespace},
 		Spec: v1beta1.VirtualMachineTemplateSpec{
 			Parameters:     []v1beta1.Parameter{{Name: cpuCountParam, Value: "2"}},
 			VirtualMachine: &runtime.RawExtension{Object: &unstructured.Unstructured{Object: vmCPUCountTemplateUnstructured()}},
@@ -306,7 +306,7 @@ func patchDeploymentArgsAndWait(deployment *appsv1.Deployment, args []string) {
 			return err
 		}
 		// A dry-run create still calls the validating webhook.
-		_, err := tplClient.TemplateV1beta1().VirtualMachineTemplates(NamespaceTest).Create(
+		_, err := tplClient.TemplateV1beta1().VirtualMachineTemplates(testNamespace).Create(
 			context.Background(), probe, metav1.CreateOptions{DryRun: []string{metav1.DryRunAll}},
 		)
 		return err
