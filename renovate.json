@@ -47,7 +47,8 @@
     }
   },
   "vulnerabilityAlerts": {
-    "enabled": true
+    "enabled": true,
+    "groupName": "vulnerable dependencies"
   },
   "osvVulnerabilityAlerts": true,
   "separateMajorMinor": true,
