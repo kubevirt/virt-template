@@ -30,10 +30,9 @@ for crd in \
   virtualmachinesnapshots.snapshot.kubevirt.io; do
   plural=${crd%%.*}
   file="${_out_dir}/${crd#*.}_${plural}.yaml"
-  {
-    echo "# Pulled from a live cluster by hack/envtest-crds.sh, do not edit."
-    kubectl get crd "${crd}" -o json |
-      jq '{apiVersion, kind, metadata: {name: .metadata.name}, spec: (.spec | del(.conversion))}' |
-      kubectl create --dry-run=client -o yaml -f -
-  } > "${file}"
+  # Fetch first so a missing CRD fails before the file is truncated.
+  yaml=$(kubectl get crd "${crd}" -o json |
+    jq '{apiVersion, kind, metadata: {name: .metadata.name}, spec: (.spec | del(.conversion))}' |
+    kubectl create --dry-run=client -o yaml -f -)
+  printf '# Pulled from a live cluster by hack/envtest-crds.sh, do not edit.\n%s\n' "${yaml}" > "${file}"
 done
