@@ -116,7 +116,7 @@ cluster-functest: ## Run the functional tests on the kubevirtci cluster running 
 
 .PHONY: cluster-envtest-crds
 cluster-envtest-crds: ## Pull the third-party CRDs envtest needs from the kubevirtci cluster running a stable version of KubeVirt.
-	KUBECONFIG=$$(./hack/kubevirtci.sh kubeconfig) ./hack/envtest-crds.sh
+	kubeconfig=$$(./hack/kubevirtci.sh kubeconfig) && KUBECONFIG=$$kubeconfig ./hack/envtest-crds.sh
 
 .PHONY: kubevirt-up
 kubevirt-up: ## Start a kubevirtci cluster running a git version of KubeVirt.
@@ -139,7 +139,7 @@ kubevirt-functest: ## Run the functional tests on the kubevirtci cluster running
 
 .PHONY: kubevirt-envtest-crds
 kubevirt-envtest-crds: ## Pull the third-party CRDs envtest needs from the kubevirtci cluster running a git version of KubeVirt.
-	KUBECONFIG=$$(./hack/kubevirt.sh kubeconfig) ./hack/envtest-crds.sh
+	kubeconfig=$$(./hack/kubevirt.sh kubeconfig) && KUBECONFIG=$$kubeconfig ./hack/envtest-crds.sh
 
 ##@ Build
 
