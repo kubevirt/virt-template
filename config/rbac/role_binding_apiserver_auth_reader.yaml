@@ -15,3 +15,7 @@ subjects:
   - kind: ServiceAccount
     name: virt-template-apiserver
     namespace: kubevirt
+  # The controller manager reads the client CA for --metrics-client-ca-configmap.
+  - kind: ServiceAccount
+    name: controller-manager
+    namespace: system
