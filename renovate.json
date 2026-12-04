@@ -33,6 +33,12 @@
       "postUpdateOptions": ["gomodUpdateImportPaths"]
     },
     {
+      "description": "On main, skip Go module releases (vulnerability fixes too) needing a newer Go minor than the go.mod go directive; pseudo-version digests are not filtered",
+      "matchBaseBranches": ["main"],
+      "matchManagers": ["gomod"],
+      "constraintsFiltering": "strict"
+    },
+    {
       "description": "Disable routine updates on release branches; vulnerability alerts override this",
       "matchBaseBranches": ["/^release-\\d+\\.\\d+$/"],
       "matchPackageNames": ["*"],
